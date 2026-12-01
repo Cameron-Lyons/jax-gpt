@@ -1,4 +1,0 @@
-[console_scripts]
-jax-gpt-benchmark = jax_gpt.benchmark:main
-jax-gpt-sample = jax_gpt.sample:main
-jax-gpt-train = jax_gpt.train:main

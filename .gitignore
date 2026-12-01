@@ -1,0 +1,22 @@
+# Python bytecode and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environments and tool caches
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Dataset files written by data/*/prepare.py
+data/**/input.txt
+data/**/*.bin
+data/**/meta.pkl
+
+# Training output (default out_dir values in jax_gpt/config.py and config/)
+out/
+out-*/
+
+.DS_Store
