@@ -433,7 +433,7 @@ def train(config: TrainConfig) -> dict[str, Any]:
         t0 = time.time()
         last_checkpoint_iter = -1
         while artifacts.iter_num < config.max_iters:
-            current_lr = float(lr_schedule(artifacts.iter_num))
+            current_lr = float(jnp.asarray(lr_schedule(artifacts.iter_num)))
 
             if artifacts.iter_num % config.eval_interval == 0:
                 if maybe_evaluate_and_checkpoint(

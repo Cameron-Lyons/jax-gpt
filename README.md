@@ -174,7 +174,7 @@ samples = sample_texts(SampleConfig(out_dir="out-shakespeare-char", start="Hello
 ```bash
 ruff check --fix
 ruff format
-mypy .
+ty check
 pytest
 ```
 

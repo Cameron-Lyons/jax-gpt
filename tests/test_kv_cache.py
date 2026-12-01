@@ -100,7 +100,7 @@ class TestKVCacheWithRoPE:
         rng = random.PRNGKey(3)
         seq = random.randint(rng, (1, 10), 0, config.vocab_size)
 
-        logits_full, _, _ = model.apply(variables, seq, training=False)
+        logits_full, _, _ = model.apply(variables, seq, training=False)  # ty: ignore[invalid-assignment]
 
         head_dim = config.n_embd // config.n_head
         caches = init_kv_cache(
@@ -109,8 +109,8 @@ class TestKVCacheWithRoPE:
 
         prefix = seq[:, :-1]
         last_token = seq[:, -1:]
-        _, _, caches = model.apply(variables, prefix, training=False, cache=caches)
-        logits_cached, _, _ = model.apply(variables, last_token, training=False, cache=caches)
+        _, _, caches = model.apply(variables, prefix, training=False, cache=caches)  # ty: ignore[invalid-assignment]
+        logits_cached, _, _ = model.apply(variables, last_token, training=False, cache=caches)  # ty: ignore[invalid-assignment]
 
         assert jnp.allclose(logits_full[:, -1, :], logits_cached[:, 0, :], atol=1e-5)
 

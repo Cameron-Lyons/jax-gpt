@@ -7,6 +7,7 @@ import shutil
 import sys
 import urllib.error
 import urllib.request
+from email.message import Message
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -82,12 +83,12 @@ def test_prepare_preserves_text_and_token_files(prepare_script, encoded_text, mo
 @pytest.mark.parametrize("failure", ["http", "connection", "decode", "read"])
 def test_failed_download_does_not_leave_cached_input(prepare_script, monkeypatch, failure):
     class BrokenResponse(io.BytesIO):
-        def read(self):
+        def read(self, size: int | None = -1, /) -> bytes:
             raise OSError("interrupted download")
 
     def urlopen(url):
         if failure == "http":
-            raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+            raise urllib.error.HTTPError(url, 404, "Not Found", Message(), None)
         if failure == "connection":
             raise urllib.error.URLError("connection failed")
         if failure == "read":
