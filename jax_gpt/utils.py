@@ -80,16 +80,16 @@ class TiktokenEncoder:
 def get_gpt2_model_name(model_variant: str | ModelSize) -> str:
     """Normalize a GPT-2 model size or model name to the canonical model name."""
     if model_variant in GPT2_MODEL_NAME_TO_SIZE:
-        return cast(str, model_variant)
+        return model_variant
     if model_variant in GPT2_MODEL_SIZE_TO_NAME:
-        return GPT2_MODEL_SIZE_TO_NAME[cast(ModelSize, model_variant)]
+        return GPT2_MODEL_SIZE_TO_NAME[model_variant]
     raise ValueError(f"Unknown GPT-2 model variant: {model_variant}")
 
 
 def get_gpt2_model_size(model_variant: str | ModelSize) -> ModelSize:
     """Normalize a GPT-2 model size or model name to the canonical size label."""
     if model_variant in GPT2_MODEL_SIZE_TO_NAME:
-        return cast(ModelSize, model_variant)
+        return model_variant
     if model_variant in GPT2_MODEL_NAME_TO_SIZE:
         return GPT2_MODEL_NAME_TO_SIZE[model_variant]
     raise ValueError(f"Unknown GPT-2 model variant: {model_variant}")

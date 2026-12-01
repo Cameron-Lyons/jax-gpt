@@ -78,7 +78,7 @@ def init_kv_cache(
         k = jnp.zeros((batch_size, n_head, max_seq_len, head_dim), dtype=dtype)
         v = jnp.zeros((batch_size, n_head, max_seq_len, head_dim), dtype=dtype)
         length = jnp.array(0, dtype=jnp.int32)
-        caches.append(KVCache(k=k, v=v, length=length))  # type: ignore[call-arg]
+        caches.append(KVCache(k=k, v=v, length=length))
     return caches
 
 
@@ -165,7 +165,7 @@ class CausalSelfAttention(nn.Module):
             cache_len = cache.length
             k_cache = cache.k.at[:, :, cache_len : cache_len + T, :].set(k)
             v_cache = cache.v.at[:, :, cache_len : cache_len + T, :].set(v)
-            new_cache = KVCache(k=k_cache, v=v_cache, length=cache_len + T)  # type: ignore[call-arg]
+            new_cache = KVCache(k=k_cache, v=v_cache, length=cache_len + T)
 
             k = k_cache[:, :, : cache_len + T, :]
             v = v_cache[:, :, : cache_len + T, :]
@@ -525,7 +525,7 @@ def generate(
         B, config.n_layer, config.n_head, head_dim, config.block_size, cache_dtype
     )
 
-    logits, _, caches = model.apply(variables, idx, training=False, cache=caches)  # type: ignore[misc]
+    logits, _, caches = model.apply(variables, idx, training=False, cache=caches)  # ty: ignore[invalid-assignment]
 
     next_logits = logits[:, -1, :]
     generated = idx
@@ -549,7 +549,7 @@ def generate(
 
         generated = jnp.concatenate([generated, next_token[:, None]], axis=1)
 
-        logits, _, caches = model.apply(  # type: ignore[misc]
+        logits, _, caches = model.apply(  # ty: ignore[invalid-assignment]
             variables, next_token[:, None], training=False, cache=caches
         )
         next_logits = logits[:, -1, :]
@@ -569,6 +569,6 @@ if __name__ == "__main__":
     print(f"Model parameters: {get_num_params(variables['params']):,}")
     print(f"Model size: {get_model_size_mb(variables['params']):.1f} MB")
 
-    logits, loss, _ = model.apply(variables, x, targets=x)  # type: ignore[misc]
+    logits, loss, _ = model.apply(variables, x, targets=x)  # ty: ignore[invalid-assignment]
     print(f"Output shape: {logits.shape}")
     print(f"Loss: {loss}")
