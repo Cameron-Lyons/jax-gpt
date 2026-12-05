@@ -28,7 +28,7 @@ def cross_entropy_with_integer_labels(logits: jax.Array, labels: jax.Array) -> j
 
 @dataclass
 class GPTConfig:
-    """Enhanced GPT configuration with additional parameters."""
+    """Configuration for the Flax `GPT` model."""
 
     model_type: str = "gpt2"
     n_layer: int = 12
@@ -83,7 +83,7 @@ def init_kv_cache(
 
 
 class NewGELU(nn.Module):
-    """Improved GELU activation with better numerical stability."""
+    """GELU with the tanh approximation that GPT-2 uses."""
 
     @nn.compact
     def __call__(self, x):
@@ -93,7 +93,7 @@ class NewGELU(nn.Module):
 
 
 class RotaryPositionEmbedding(nn.Module):
-    """Rotary Position Embeddings (RoPE) for better position encoding."""
+    """Apply rotary position embeddings (RoPE) to queries or keys."""
 
     dim: int
     max_position_embeddings: int = 2048
@@ -119,7 +119,10 @@ class RotaryPositionEmbedding(nn.Module):
 
 
 class CausalSelfAttention(nn.Module):
-    """Enhanced causal self-attention with modern optimizations."""
+    """Multi-head causal self-attention.
+
+    Supports RoPE, a KV cache, and `jax.nn.dot_product_attention`.
+    """
 
     n_embd: int
     n_head: int
@@ -261,7 +264,7 @@ class MLP(nn.Module):
 
 
 class Block(nn.Module):
-    """Enhanced transformer block with modern features."""
+    """Transformer block with LayerNorm before attention and before the MLP."""
 
     config: GPTConfig
     layer_idx: int = 0
@@ -296,7 +299,7 @@ class Block(nn.Module):
 
 
 class GPT(nn.Module):
-    """Enhanced GPT model with modern JAX/Flax features."""
+    """GPT-2 style decoder-only transformer in Flax Linen."""
 
     config: GPTConfig
 
@@ -383,14 +386,16 @@ class GPT(nn.Module):
 
     @classmethod
     def from_pretrained(cls, model_type: str, **kwargs: Any) -> "GPT":
-        """Initialize a pretrained GPT model configuration.
+        """Build a `GPT` with the layer, head and embedding sizes of a GPT-2 preset.
+
+        This does not load pretrained weights.
 
         Args:
             model_type: Model type (gpt2, gpt2-medium, etc.)
-            **kwargs: Additional configuration parameters
+            **kwargs: Extra `GPTConfig` fields
 
         Returns:
-            GPT model instance (not yet initialized; call .init() next)
+            GPT model without parameters. Call `.init()` to create them.
         """
         model_spec = get_gpt2_model_spec(model_type)
 
@@ -414,7 +419,7 @@ def get_num_params(params: Dict[str, Any]) -> int:
 
 
 def get_model_size_mb(params: Dict[str, Any]) -> float:
-    """Get the model size in megabytes (assuming float32)."""
+    """Get the model size in megabytes at 4 bytes (float32) per parameter."""
     return get_num_params(params) * 4 / (1024 * 1024)
 
 
@@ -427,8 +432,8 @@ def configure_optimizers(
 ) -> optax.GradientTransformation:
     """Create AdamW optimizer with weight-decay masking.
 
-    Applies weight decay to Dense kernels only; biases, LayerNorm params,
-    and embedding tables are excluded from decay.
+    Applies weight decay only to Dense kernels. Biases, LayerNorm parameters
+    and embedding tables get no weight decay.
     """
 
     def decay_mask_fn(params: Dict[str, Any]) -> Dict[str, Any]:
@@ -462,7 +467,7 @@ def create_gpt_model(
     block_size: int = DEFAULT_GPT2_BLOCK_SIZE,
     **kwargs: Any,
 ) -> GPT:
-    """Convenience function to create a GPT model."""
+    """Build a `GPT` from a GPT-2 preset with a custom vocabulary and block size."""
     return GPT.from_pretrained(model_type, vocab_size=vocab_size, block_size=block_size, **kwargs)
 
 

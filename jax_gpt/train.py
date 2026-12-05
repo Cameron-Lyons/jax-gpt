@@ -42,7 +42,7 @@ class TrainingArtifacts:
 
 
 def prepare_resume_config(config: TrainConfig) -> tuple[TrainConfig, dict[str, Any] | None]:
-    """Hydrate resume config values from checkpoint metadata when available."""
+    """When resuming, copy `dataset` and `data_dir` from the checkpoint into the config."""
     if config.init_from != "resume":
         return config, None
 
@@ -265,7 +265,11 @@ def maybe_evaluate_and_checkpoint(
     artifacts: TrainingArtifacts,
     eval_step: Any,
 ) -> bool:
-    """Run evaluation and persist the current checkpoint when configured."""
+    """Estimate train and validation loss, then save a checkpoint if needed.
+
+    Saves when validation loss matches or beats the best so far, or when
+    `always_save_checkpoint` is set. Never saves at iteration 0.
+    """
     losses, artifacts.rng = estimate_loss(
         params=artifacts.params,
         dataset=dataset,
@@ -375,7 +379,7 @@ def initialize_training(
 
 
 def save_checkpoint_state(config: TrainConfig, artifacts: TrainingArtifacts) -> Path:
-    """Persist the latest training state to disk."""
+    """Save the latest training state to disk."""
     path = checkpoint_path(config.out_dir)
     payload = {
         "version": 2,
@@ -396,7 +400,7 @@ def save_checkpoint_state(config: TrainConfig, artifacts: TrainingArtifacts) -> 
 
 
 def train(config: TrainConfig) -> dict[str, Any]:
-    """Run training and return a small summary payload."""
+    """Run training and return the checkpoint path, final iteration, best loss and model config."""
     if config.gradient_accumulation_steps < 1:
         raise ValueError("gradient_accumulation_steps must be at least 1")
 

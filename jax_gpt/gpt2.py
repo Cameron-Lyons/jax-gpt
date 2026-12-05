@@ -1,4 +1,4 @@
-"""GPT-2 model. For text generation."""
+"""Functional GPT-2 forward pass and text generation in plain JAX."""
 
 from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Optional, Tuple, cast
@@ -22,8 +22,7 @@ class GPTConfig:
     """GPT-2 model configuration.
 
     Args:
-        bias: Use bias in Linear and LayerNorm layers. True matches GPT-2 architecture;
-              False is slightly more efficient.
+        bias: Whether Linear and LayerNorm layers have bias terms. GPT-2 uses True.
     """
 
     block_size: int = DEFAULT_GPT2_BLOCK_SIZE
@@ -238,7 +237,7 @@ if __name__ == "__main__":
         "--temperature",
         type=float,
         default=1.0,
-        help="Temperature for sampling (higher = more random).",
+        help="Sampling temperature. Higher values give more random output.",
     )
     parser.add_argument(
         "--top_k",
