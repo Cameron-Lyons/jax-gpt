@@ -142,7 +142,6 @@ def load_encoder_hparams_and_params(
     sd = model_hf.state_dict()
     config = model_hf.config
 
-    # Build hparams dict
     hparams = {
         "n_layer": config.n_layer,
         "n_head": config.n_head,
@@ -151,7 +150,6 @@ def load_encoder_hparams_and_params(
         "n_ctx": config.n_positions,
     }
 
-    # Convert weights to JAX format
     def to_jax(tensor: Any) -> jax.Array:
         return jnp.array(tensor.numpy())
 

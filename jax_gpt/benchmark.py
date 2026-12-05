@@ -90,7 +90,6 @@ class BenchmarkRunner:
         self.config.device = self.device.platform
         print(f"Using device: {self.device}")
 
-        # Set dtype
         self.dtype = getattr(jnp, self.config.dtype)
         print(f"Using dtype: {self.config.dtype}")
 

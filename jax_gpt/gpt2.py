@@ -19,7 +19,12 @@ LinearParams = Dict[str, jax.Array]
 
 @dataclass
 class GPTConfig:
-    """GPT-2 model configuration."""
+    """GPT-2 model configuration.
+
+    Args:
+        bias: Use bias in Linear and LayerNorm layers. True matches GPT-2 architecture;
+              False is slightly more efficient.
+    """
 
     block_size: int = DEFAULT_GPT2_BLOCK_SIZE
     vocab_size: int = DEFAULT_PADDED_VOCAB_SIZE
@@ -27,38 +32,30 @@ class GPTConfig:
     n_head: int = 12
     n_embd: int = 768
     dropout: float = 0.0
-    bias: bool = (
-        True  # True: bias in Linears and LayerNorms, like GPT-2. False: a bit better and faster
-    )
+    bias: bool = True
 
 
 @jit
 def linear(x: jax.Array, w: jax.Array, b: jax.Array) -> jax.Array:
-    """Linear layer. Multiplies input by weight matrix and adds bias.
-    For use in attention layers."""
+    """Linear layer."""
     return x @ w + b
 
 
 @jit
 def softmax(x: jax.Array) -> jax.Array:
-    """Softmax activation function."""
     exp_x = jnp.exp(x - jnp.max(x, axis=-1, keepdims=True))
     return exp_x / jnp.sum(exp_x, axis=-1, keepdims=True)
 
 
 @jit
 def gelu(x: jax.Array) -> jax.Array:
-    """Gaussian Error Linear Unit activation function.
-    See https://arxiv.org/abs/1606.08415.
-    Improves learning over ReLU at near zero values
-    """
+    """Gaussian Error Linear Unit. https://arxiv.org/abs/1606.08415"""
     return 0.5 * x * (1 + jnp.tanh(jnp.sqrt(2 / jnp.pi) * (x + 0.044715 * x**3)))
 
 
 @jit
 def layer_norm(x: jax.Array, g: jax.Array, b: jax.Array, eps: float = 1e-5) -> jax.Array:
-    """Layer normalization.
-    for consistent range to speed up training."""
+    """Layer normalization."""
     mean = jnp.mean(x, axis=-1, keepdims=True)
     std = jnp.std(x, axis=-1, keepdims=True)
     return g * (x - mean) / (std + eps) + b
@@ -66,7 +63,6 @@ def layer_norm(x: jax.Array, g: jax.Array, b: jax.Array, eps: float = 1e-5) -> j
 
 @jit
 def attention(q: jax.Array, k: jax.Array, v: jax.Array, mask: jax.Array) -> jax.Array:
-    """Scaled dot-product attention."""
     return cast(jax.Array, softmax(q @ k.T / jnp.sqrt(q.shape[-1]) + mask) @ v)
 
 
@@ -74,8 +70,7 @@ def attention(q: jax.Array, k: jax.Array, v: jax.Array, mask: jax.Array) -> jax.
 def multihead_attn(
     x: jax.Array, c_attn: LinearParams, c_proj: LinearParams, n_head: int
 ) -> jax.Array:
-    """Multi-head attention layer.
-    Splits input into n_head chunks and runs attention on each chunk."""
+    """Multi-head attention layer."""
     x = linear(x, **c_attn)
     qkv = jnp.split(x, 3, axis=-1)
     qkv_heads = list(map(lambda x: jnp.split(x, n_head, axis=1), qkv))
@@ -87,7 +82,6 @@ def multihead_attn(
 
 @jit
 def feed_forward_network(x, c_fc, c_proj):
-    """Feed-forward network for each position."""
     a = gelu(linear(x, **c_fc))
     x = linear(a, **c_proj)
     return x
@@ -95,9 +89,7 @@ def feed_forward_network(x, c_fc, c_proj):
 
 @jit
 def transformer_block(x, mlp, attn, ln_1, ln_2, n_head):
-    """Transformer block.
-    Consists of a causal self-attention layer and a feed-forward network.
-    """
+    """Transformer block."""
     x = x + multihead_attn(layer_norm(x, **ln_1), **attn, n_head=n_head)
     x = x + feed_forward_network(layer_norm(x, **ln_2), **mlp)
 
@@ -106,7 +98,7 @@ def transformer_block(x, mlp, attn, ln_1, ln_2, n_head):
 
 @jit
 def gpt2(inputs: jax.Array, wte: jax.Array, wpe, blocks: Dict, ln_f, n_head: int):
-    """GPT-2 model. Consists of an embedding layer and a stack of transformer blocks."""
+    """GPT-2 model."""
     x = wte[inputs] + wpe[jnp.arange(len(inputs))]
 
     for block in blocks:
@@ -117,7 +109,6 @@ def gpt2(inputs: jax.Array, wte: jax.Array, wpe, blocks: Dict, ln_f, n_head: int
 
 
 def sample_top_k(logits: jax.Array, k: int, rng: jax.Array) -> jax.Array:
-    """Sample from top-k logits."""
     top_k_logits, top_k_indices = jax.lax.top_k(logits, k)
     probs = jax.nn.softmax(top_k_logits)
     sampled_index = jax.random.categorical(rng, probs)
@@ -125,7 +116,7 @@ def sample_top_k(logits: jax.Array, k: int, rng: jax.Array) -> jax.Array:
 
 
 def sample_top_p(logits: jax.Array, p: float, rng: jax.Array) -> jax.Array:
-    """Sample from top-p (nucleus) logits."""
+    """Sample from top-p (nucleus) distribution."""
     sorted_logits = jnp.sort(logits)[::-1]
     cumulative_probs = jnp.cumsum(jax.nn.softmax(sorted_logits))
     sorted_indices_to_remove = cumulative_probs > p
@@ -148,7 +139,6 @@ def generate_step(
     top_p: Optional[float] = None,
     rng: Optional[jax.Array] = None,
 ) -> Tuple[jax.Array, jax.Array]:
-    """Generate one token from the model."""
     logits = gpt2(inputs, **params, n_head=n_head)
     logits = logits[-1] / temperature
 
@@ -177,7 +167,6 @@ def generate(
     top_p: Optional[float] = None,
     rng: Optional[jax.Array] = None,
 ) -> List[int]:
-    """Generate text from a prompt with sampling controls."""
     if rng is None:
         rng = random.PRNGKey(0)
 
@@ -204,7 +193,6 @@ def main(
     top_p: Optional[float] = None,
     seed: int = 42,
 ):
-    """Generate text from a prompt using GPT-2."""
     encoder, hparams, params = load_encoder_hparams_and_params(model_size, models_dir)
     input_ids = encoder.encode(prompt)
     assert len(input_ids) + n_tokens_to_generate < hparams["n_ctx"]
