@@ -17,7 +17,7 @@ def convert_functional_to_flax_params(
     The functional format (from utils.load_encoder_hparams_and_params) uses:
       wte: (vocab_size, n_embd)
       wpe: (block_size, n_embd)
-      blocks[i].attn.c_attn.w/b  — w shape (n_embd, 3*n_embd)
+      blocks[i].attn.c_attn.w/b, where w has shape (n_embd, 3*n_embd)
       blocks[i].attn.c_proj.w/b
       blocks[i].mlp.c_fc.w/b
       blocks[i].mlp.c_proj.w/b
@@ -150,7 +150,7 @@ def verify_parameter_conversion(
     dummy_input: jax.Array,
     n_head: int,
 ) -> bool:
-    """Verify that parameter conversion is correct by comparing outputs."""
+    """Return True if both formats produce outputs within 1e-4 of each other."""
     from .gpt2 import gpt2 as gpt2_fn
 
     functional_output = gpt2_fn(dummy_input, **functional_params, n_head=n_head)

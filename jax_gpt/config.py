@@ -229,10 +229,10 @@ def parse_config_args(config_cls: type[ConfigT], argv: Sequence[str] | None = No
 
 
 def parse_train_config(argv: Sequence[str] | None = None) -> TrainConfig:
-    """Parse CLI args into a `TrainConfig`."""
+    """Parse command-line arguments into a `TrainConfig`."""
     return parse_config_args(TrainConfig, argv)
 
 
 def parse_sample_config(argv: Sequence[str] | None = None) -> SampleConfig:
-    """Parse CLI args into a `SampleConfig`."""
+    """Parse command-line arguments into a `SampleConfig`."""
     return parse_config_args(SampleConfig, argv)

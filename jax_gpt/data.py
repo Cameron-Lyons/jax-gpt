@@ -46,7 +46,7 @@ def load_dataset_meta(meta_path: str | Path) -> dict[str, Any] | None:
 
 
 def load_token_dataset(data_dir: str | Path, dataset: str) -> TokenDataset:
-    """Open train/validation memmaps once and keep them alive for the run."""
+    """Memory-map the train and validation splits and load `meta.pkl` if present."""
     root = dataset_dir(data_dir, dataset)
     train_path = dataset_split_path(data_dir, dataset, "train")
     val_path = dataset_split_path(data_dir, dataset, "val")
@@ -65,7 +65,7 @@ def load_token_dataset(data_dir: str | Path, dataset: str) -> TokenDataset:
 
 
 def resolve_train_data_path(data_dir: str | Path, dataset: str) -> Path | None:
-    """Resolve the best available training split path for benchmarking."""
+    """Return `<data_dir>/<dataset>/train.bin` or `<data_dir>/train.bin`, whichever exists first."""
     candidate_paths = [
         dataset_split_path(data_dir, dataset, "train"),
         Path(data_dir) / "train.bin",

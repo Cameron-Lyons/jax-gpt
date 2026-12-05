@@ -1,7 +1,7 @@
 """
 Prepare the OpenWebText dataset for GPT-2 training.
-Downloads and tokenizes the OpenWebText dataset using GPT-2 BPE encoding.
-Will save train.bin, val.bin containing the ids as raw uint16 bytes.
+Downloads OpenWebText and tokenizes it with the GPT-2 BPE encoding.
+Writes train.bin and val.bin next to this script, with token ids stored as raw uint16 values.
 """
 
 import importlib
