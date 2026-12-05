@@ -1,6 +1,6 @@
 """
-Comprehensive benchmarking suite for JAX GPT-2 models.
-Supports multiple scenarios, performance analysis, and detailed metrics.
+Benchmark the forward pass and training step of JAX GPT-2 models.
+Reports latency, throughput, device memory use and model FLOPs utilization (MFU).
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ class BenchmarkConfig:
 
 
 class BenchmarkRunner:
-    """Comprehensive benchmarking runner for GPT-2 models."""
+    """Build a GPT-2 model and time its forward pass and training step."""
 
     def __init__(self, config: BenchmarkConfig):
         self.config = config
@@ -85,7 +85,7 @@ class BenchmarkRunner:
             self.output_dir.mkdir(exist_ok=True)
 
     def setup_device(self):
-        """Setup JAX device configuration."""
+        """Select the JAX device and compute dtype."""
         self.device = resolve_jax_device(self.config.device)
         self.config.device = self.device.platform
         print(f"Using device: {self.device}")
@@ -122,14 +122,14 @@ class BenchmarkRunner:
         print(f"Parameters: {self.count_parameters():,}")
 
     def setup_data(self):
-        """Setup data loading for benchmarking."""
+        """Load real token data or generate synthetic tokens."""
         if self.config.use_real_data:
             self.setup_real_data()
         else:
             self.setup_synthetic_data()
 
     def setup_real_data(self):
-        """Setup real data loading."""
+        """Memory-map the training split, or use synthetic data if it is missing."""
         train_path = resolve_train_data_path(self.config.data_dir, self.config.dataset)
         if train_path is not None:
             self.train_data = np.memmap(train_path, dtype=np.uint16, mode="r")
@@ -141,7 +141,7 @@ class BenchmarkRunner:
         self.setup_synthetic_data()
 
     def setup_synthetic_data(self):
-        """Setup synthetic data generation."""
+        """Generate one million random tokens."""
         self.rng, data_rng = random.split(self.rng)
 
         self.train_data = random.randint(
@@ -150,7 +150,7 @@ class BenchmarkRunner:
         print("Using synthetic data for benchmarking")
 
     def setup_optimizer(self):
-        """Setup optimizer for training benchmarks."""
+        """Create the AdamW optimizer and the training step."""
         self.optimizer = optax.adamw(
             learning_rate=self.config.learning_rate, weight_decay=self.config.weight_decay
         )
@@ -160,7 +160,7 @@ class BenchmarkRunner:
         self.create_training_step()
 
     def create_training_step(self):
-        """Create JIT-compiled training step function."""
+        """Create the training step, JIT-compiled when `compile` is set."""
 
         def loss_fn(params, batch):
             x, y = batch
@@ -197,7 +197,7 @@ class BenchmarkRunner:
 
     @contextmanager
     def measure_time(self, name: str):
-        """Context manager for measuring execution time."""
+        """Record wall-clock time and memory change for the enclosed block."""
         start_time = time.time()
         start_memory = self.get_memory_usage() if self.config.measure_memory else None
 
@@ -233,7 +233,7 @@ class BenchmarkRunner:
         return None
 
     def benchmark_forward_pass(self) -> Dict[str, Any]:
-        """Benchmark forward pass performance."""
+        """Time forward passes and report latency and throughput."""
         print("\n=== Forward Pass Benchmark ===")
 
         latencies = []
@@ -286,7 +286,7 @@ class BenchmarkRunner:
         return results
 
     def benchmark_training_step(self) -> Dict[str, Any]:
-        """Benchmark training step performance."""
+        """Time training steps and report latency and throughput."""
         print("\n=== Training Step Benchmark ===")
 
         latencies = []
@@ -342,7 +342,7 @@ class BenchmarkRunner:
         return results
 
     def benchmark_memory_usage(self) -> Dict[str, Any]:
-        """Benchmark memory usage patterns."""
+        """Measure device memory before and after each forward pass."""
         if not self.config.measure_memory:
             return {}
 
@@ -414,9 +414,9 @@ class BenchmarkRunner:
         return actual_flops / peak_flops
 
     def run_comprehensive_benchmark(self) -> Dict[str, Any]:
-        """Run comprehensive benchmarking suite."""
+        """Run every benchmark, compute MFU, and save the results if configured."""
         print(f"\n{'=' * 60}")
-        print(f"Comprehensive Benchmark: {self.config.model_size}")
+        print(f"Benchmark: {self.config.model_size}")
         print(f"Batch size: {self.config.batch_size}, Block size: {self.config.block_size}")
         print(f"Device: {self.config.device}, Dtype: {self.config.dtype}")
         print(f"Compile: {self.config.compile}")
@@ -477,7 +477,7 @@ class BenchmarkRunner:
 
 
 def main():
-    """Main benchmarking function."""
+    """Parse command-line arguments and run the benchmarks."""
     parser = argparse.ArgumentParser(description="Benchmark JAX GPT-2 models")
 
     parser.add_argument(

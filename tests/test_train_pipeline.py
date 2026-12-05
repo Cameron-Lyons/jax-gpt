@@ -1,4 +1,4 @@
-"""Integration tests for the train -> resume -> sample workflow."""
+"""Integration tests that train a model, resume training, and sample from the checkpoint."""
 
 from __future__ import annotations
 

@@ -1,10 +1,10 @@
-"""SPMD data-parallel sharding utilities for JAX GPT-2 training.
+"""SPMD data-parallel sharding helpers for JAX GPT-2 training.
 
-Uses jax.sharding with NamedSharding + PartitionSpec for modern
-data-parallel training.  Data is sharded along the batch dimension;
-parameters are replicated across all devices.
+Uses `NamedSharding` and `PartitionSpec` from `jax.sharding`. Data is split
+along the batch dimension across all devices, and every device holds a full
+copy of the parameters.
 
-Falls back gracefully to a single device when only one is available.
+With one device, the mesh has a single entry and nothing is split.
 """
 
 from typing import Any, Dict, cast
@@ -21,12 +21,12 @@ def create_mesh(axis_name: str = "data") -> Mesh:
 
 
 def data_sharding(mesh: Mesh, axis_name: str = "data") -> NamedSharding:
-    """Sharding for data tensors: shard batch dim, replicate sequence dim."""
+    """Shard data tensors along the batch dimension and replicate the sequence dimension."""
     return NamedSharding(mesh, P(axis_name, None))
 
 
 def replicated_sharding(mesh: Mesh) -> NamedSharding:
-    """Sharding for replicated tensors (e.g. parameters)."""
+    """Sharding that copies a tensor, such as a parameter, to every device."""
     return NamedSharding(mesh, P())
 
 
@@ -39,7 +39,7 @@ def shard_params(params: Dict[str, Any], mesh: Mesh) -> Dict[str, Any]:
 def shard_batch(
     batch: tuple[jax.Array, ...], mesh: Mesh, axis_name: str = "data"
 ) -> tuple[jax.Array, ...]:
-    """Shard a (x, y) batch along the batch dimension."""
+    """Shard an (x, y) batch along the batch dimension."""
     ds = data_sharding(mesh, axis_name)
     return tuple(jax.device_put(x, ds) for x in batch)
 

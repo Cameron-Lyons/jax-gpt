@@ -1,8 +1,8 @@
 """
-Prepare the Shakespeare dataset for character-level language modeling.
-So instead of encoding with GPT-2 BPE tokens, we just map characters to ints.
-Will save train.bin, val.bin containing the ids, and meta.pkl containing the
-encoder and decoder and some other related info.
+Prepare the tiny Shakespeare dataset for character-level language modeling.
+Each character maps to an integer id instead of a GPT-2 BPE token.
+Writes train.bin and val.bin with the ids, and meta.pkl with the vocabulary
+size and the `stoi` and `itos` lookup tables.
 """
 
 import os

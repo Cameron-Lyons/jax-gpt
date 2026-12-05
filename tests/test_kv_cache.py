@@ -35,7 +35,7 @@ def tiny_model(tiny_config):
 
 class TestKVCacheCorrectness:
     def test_cached_vs_full_logits(self, tiny_model):
-        """Full-seq without cache matches prefix+single-token with cache."""
+        """Last-token logits match between a full uncached pass and a cached prefix pass."""
         model, variables, config = tiny_model
         rng = random.PRNGKey(1)
         seq = random.randint(rng, (1, 10), 0, config.vocab_size)
