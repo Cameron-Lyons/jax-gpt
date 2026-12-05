@@ -1,7 +1,7 @@
 """
-Prepare the Shakespeare dataset for GPT-2 BPE token-level language modeling.
-Unlike shakespeare_char which is character-level, this uses GPT-2 BPE tokenization.
-This is suitable for fine-tuning pretrained GPT-2 models.
+Prepare the tiny Shakespeare dataset with GPT-2 BPE tokens for finetuning pretrained GPT-2.
+The shakespeare_char dataset uses character-level tokens instead.
+Writes train.bin and val.bin next to this script.
 """
 
 import importlib
@@ -17,7 +17,8 @@ def _load_data_dependency(module_name: str) -> Any:
         return importlib.import_module(module_name)
     except ImportError as exc:
         raise ImportError(
-            "Shakespeare data prep requires the 'data' extra: pip install -e '.[data]'"
+            "Shakespeare data prep requires the 'tokenization' extra: "
+            "pip install -e '.[tokenization]'"
         ) from exc
 
 

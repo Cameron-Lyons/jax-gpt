@@ -59,7 +59,7 @@ def load_tiktoken_tokenizer() -> Tokenizer:
 
 
 def tokenizer_for_resume(config: SampleConfig, checkpoint: dict[str, Any]) -> Tokenizer:
-    """Pick the best tokenizer for a resumed checkpoint."""
+    """Use the dataset's `meta.pkl` tokenizer if it exists, otherwise the GPT-2 tokenizer."""
     dataset = checkpoint.get("dataset", "openwebtext")
     data_dir = checkpoint.get("data_dir", config.data_dir)
     meta_path = dataset_dir(data_dir, dataset) / "meta.pkl"

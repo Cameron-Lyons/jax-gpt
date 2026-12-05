@@ -2,12 +2,13 @@
 
 Train, finetune, benchmark, and sample GPT-style language models with JAX/Flax.
 
-This project keeps the small-script feel of nanoGPT, but now uses typed configs,
-importable entrypoints, and resumable checkpoints with optimizer state.
+The layout follows nanoGPT, with config files in `config/` and dataset preparation
+scripts in `data/`. Configs are typed dataclasses, training and sampling can be called
+from Python, and checkpoints include optimizer state so a run can resume.
 
 ## install
 
-Use the package metadata as the source of truth:
+Dependencies are declared in `pyproject.toml`. Install the package in editable mode:
 
 ```bash
 pip install -e .
@@ -20,9 +21,9 @@ pip install -e ".[data]"
 pip install -e ".[pretrained]"
 ```
 
-- `.[tokenization]`: GPT-2 BPE tokenization without the full pretrained/data stack
+- `.[tokenization]`: GPT-2 BPE tokenization with tiktoken, without `datasets` or `transformers`
 - `.[data]`: dataset download and preprocessing scripts
-- `.[pretrained]`: Hugging Face GPT-2 weight loading for pretrained init and sampling
+- `.[pretrained]`: loading Hugging Face GPT-2 weights to initialize training or sampling
 
 For a full development environment:
 
@@ -30,7 +31,7 @@ For a full development environment:
 pip install -e ".[all,dev]"
 ```
 
-If you prefer a pinned all-features-plus-dev environment, `requirements.txt` is still available.
+`requirements.txt` pins exact versions of the same runtime, extra and dev dependencies.
 
 For GPU support, install a JAX build that matches your CUDA setup.
 
@@ -40,11 +41,11 @@ The character-level Shakespeare script only needs the base installation. Install
 `.[tokenization]` for Shakespeare BPE preparation or `.[data]` for OpenWebText.
 
 Shakespeare downloads use Python's `urllib.request` with the system's trusted CA
-certificates and standard `http_proxy`, `https_proxy`, and `no_proxy` settings.
-For a custom CA bundle, set `SSL_CERT_FILE` (instead of `REQUESTS_CA_BUNDLE`).
+certificates and the `http_proxy`, `https_proxy`, and `no_proxy` environment variables.
+For a custom CA bundle, set `SSL_CERT_FILE`. The scripts do not read `REQUESTS_CA_BUNDLE`.
 HTTP errors stop preparation without caching the error response as `input.txt`.
 
-Prepare the tiny Shakespeare character dataset:
+Prepare the tiny Shakespeare character dataset and train on it:
 
 ```bash
 python data/shakespeare_char/prepare.py
@@ -102,7 +103,7 @@ python -m jax_gpt.sample --init_from=gpt2-large
 python -m jax_gpt.sample --init_from=gpt2-xl
 ```
 
-`jax_gpt.sample` supports both `top_k` and `top_p` controls:
+`jax_gpt.sample` supports `top_k` and `top_p` filtering:
 
 ```bash
 python -m jax_gpt.sample --init_from=gpt2 --top_k=None --top_p=0.9 --temperature=0.7
@@ -127,7 +128,8 @@ Supported config file types:
 - `.py` files with simple assignments and literal arithmetic like `5 * 8`
 - `.json` files
 
-The old `exec`-based configuration flow is gone, so config files are now safer and easier to test.
+The loader parses `.py` config files with `ast` instead of running them with `exec`.
+Imports, function calls and other unsupported code raise `ValueError`.
 
 ## benchmarking
 
@@ -137,13 +139,15 @@ Run the benchmark suite:
 python -m jax_gpt.benchmark --model_size 124M --device cpu --use_synthetic_data --no_save
 ```
 
-Or with the installed entrypoint:
+Or with the installed console script:
 
 ```bash
 jax-gpt-benchmark --model_size 124M --device cpu --use_synthetic_data --no_save
 ```
 
-Real-data benchmarking reads `train.bin` from `data/<dataset>/train.bin`.
+Without `--use_synthetic_data`, the benchmark reads tokens from
+`data/openwebtext/train.bin` or `data/train.bin`. If neither file exists, it uses
+synthetic data.
 
 ## python api
 
@@ -180,12 +184,12 @@ pytest
 
 ## model sizes
 
-| Model | Parameters | Layers | Heads | Embedding Dim |
-|-------|------------|--------|-------|---------------|
-| 124M  | 124M       | 12     | 12    | 768           |
-| 355M  | 355M       | 24     | 16    | 1024          |
-| 774M  | 774M       | 36     | 20    | 1280          |
-| 1558M | 1558M      | 48     | 25    | 1600          |
+| Model | Parameters | Layers | Heads | Embedding dimension |
+|-------|------------|--------|-------|---------------------|
+| 124M  | 124M       | 12     | 12    | 768                 |
+| 355M  | 355M       | 24     | 16    | 1024                |
+| 774M  | 774M       | 36     | 20    | 1280                |
+| 1558M | 1558M      | 48     | 25    | 1600                |
 
 ## license
 

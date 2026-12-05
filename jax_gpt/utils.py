@@ -129,14 +129,17 @@ def sample_language_model_batch(
 def load_encoder_hparams_and_params(
     model_size: ModelSize, models_dir: str | None = None
 ) -> tuple[TiktokenEncoder, Dict[str, Any], Dict[str, Any]]:
-    """Load encoder, hparams, and params from HuggingFace."""
+    """Load the GPT-2 encoder, hyperparameters and weights from Hugging Face."""
     try:
         from transformers import GPT2LMHeadModel
     except ImportError:
-        raise ImportError("Please install transformers: pip install transformers")
+        raise ImportError(
+            "Pretrained GPT-2 weights require the 'pretrained' extra: "
+            "pip install -e '.[pretrained]'"
+        )
 
     model_name = get_gpt2_model_name(model_size)
-    logger.info(f"Loading HuggingFace model: {model_name}")
+    logger.info(f"Loading Hugging Face model: {model_name}")
 
     model_hf = GPT2LMHeadModel.from_pretrained(model_name, cache_dir=models_dir)
     sd = model_hf.state_dict()
