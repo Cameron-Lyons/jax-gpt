@@ -34,10 +34,7 @@ def test_ci_uses_requirements_constraints() -> None:
 
 
 def test_requirements_packages_are_declared_in_pyproject() -> None:
-    try:
-        import tomllib
-    except ModuleNotFoundError:  # pragma: no cover - py<3.11
-        import tomli as tomllib  # type: ignore[no-redef]
+    import tomllib
 
     from packaging.requirements import Requirement
 
