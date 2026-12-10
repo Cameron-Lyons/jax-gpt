@@ -31,7 +31,9 @@ For a full development environment:
 pip install -e ".[all,dev]"
 ```
 
-`requirements.txt` pins exact versions of the same runtime, extra and dev dependencies.
+`requirements.txt` is the only pin file: exact versions of the same runtime, extra and
+dev dependencies. CI installs with `-c requirements.txt`. Do not add a `uv.lock`; a
+second lockfile drifted from these pins while Dependabot kept updating both.
 
 For GPU support, install a JAX build that matches your CUDA setup.
 
