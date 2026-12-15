@@ -8,6 +8,33 @@ import jax.numpy as jnp
 from .model import GPT, GPTConfig
 
 
+def _convert_linear(layer: Dict[str, Any], *, to_flax: bool) -> Dict[str, Any]:
+    if to_flax:
+        return {"kernel": layer["w"], "bias": layer["b"]}
+    return {"w": layer["kernel"], "b": layer["bias"]}
+
+
+def _convert_ln(layer: Dict[str, Any], *, to_flax: bool) -> Dict[str, Any]:
+    if to_flax:
+        return {"scale": layer["g"], "bias": layer["b"]}
+    return {"g": layer["scale"], "b": layer["bias"]}
+
+
+def _convert_block(block: Dict[str, Any], *, to_flax: bool) -> Dict[str, Any]:
+    return {
+        "attn": {
+            "c_attn": _convert_linear(block["attn"]["c_attn"], to_flax=to_flax),
+            "c_proj": _convert_linear(block["attn"]["c_proj"], to_flax=to_flax),
+        },
+        "mlp": {
+            "c_fc": _convert_linear(block["mlp"]["c_fc"], to_flax=to_flax),
+            "c_proj": _convert_linear(block["mlp"]["c_proj"], to_flax=to_flax),
+        },
+        "ln_1": _convert_ln(block["ln_1"], to_flax=to_flax),
+        "ln_2": _convert_ln(block["ln_2"], to_flax=to_flax),
+    }
+
+
 def convert_functional_to_flax_params(
     functional_params: Dict[str, Any],
     config: GPTConfig,
@@ -36,53 +63,18 @@ def convert_functional_to_flax_params(
       h_{i}/ln_2/scale|bias
       ln_f/scale|bias
     """
-    flax_params: Dict[str, Any] = {}
-
-    flax_params["wte"] = {"embedding": functional_params["wte"]}
-    flax_params["wpe"] = {"embedding": functional_params["wpe"]}
-
-    for i, block in enumerate(functional_params["blocks"]):
-        block_key = f"h_{i}"
-        flax_params[block_key] = {
-            "attn": {
-                "c_attn": {
-                    "kernel": block["attn"]["c_attn"]["w"],
-                    "bias": block["attn"]["c_attn"]["b"],
-                },
-                "c_proj": {
-                    "kernel": block["attn"]["c_proj"]["w"],
-                    "bias": block["attn"]["c_proj"]["b"],
-                },
-            },
-            "mlp": {
-                "c_fc": {
-                    "kernel": block["mlp"]["c_fc"]["w"],
-                    "bias": block["mlp"]["c_fc"]["b"],
-                },
-                "c_proj": {
-                    "kernel": block["mlp"]["c_proj"]["w"],
-                    "bias": block["mlp"]["c_proj"]["b"],
-                },
-            },
-            "ln_1": {
-                "scale": block["ln_1"]["g"],
-                "bias": block["ln_1"]["b"],
-            },
-            "ln_2": {
-                "scale": block["ln_2"]["g"],
-                "bias": block["ln_2"]["b"],
-            },
-        }
-
-    flax_params["ln_f"] = {
-        "scale": functional_params["ln_f"]["g"],
-        "bias": functional_params["ln_f"]["b"],
+    flax_params: Dict[str, Any] = {
+        "wte": {"embedding": functional_params["wte"]},
+        "wpe": {"embedding": functional_params["wpe"]},
     }
 
+    for i, block in enumerate(functional_params["blocks"]):
+        flax_params[f"h_{i}"] = _convert_block(block, to_flax=True)
+
+    flax_params["ln_f"] = _convert_ln(functional_params["ln_f"], to_flax=True)
+
     if not config.tie_word_embeddings:
-        flax_params["lm_head"] = {
-            "kernel": functional_params["wte"].T,
-        }
+        flax_params["lm_head"] = {"kernel": functional_params["wte"].T}
 
     return flax_params
 
@@ -92,55 +84,14 @@ def convert_flax_to_functional_params(
     config: GPTConfig,
 ) -> Dict[str, Any]:
     """Convert parameters from Flax (model.py GPT) format to functional (gpt2.py) format."""
-    functional_params: Dict[str, Any] = {}
-
-    functional_params["wte"] = flax_params["wte"]["embedding"]
-    functional_params["wpe"] = flax_params["wpe"]["embedding"]
-
-    blocks = []
-    for i in range(config.n_layer):
-        block_key = f"h_{i}"
-        bp = flax_params[block_key]
-        blocks.append(
-            {
-                "attn": {
-                    "c_attn": {
-                        "w": bp["attn"]["c_attn"]["kernel"],
-                        "b": bp["attn"]["c_attn"]["bias"],
-                    },
-                    "c_proj": {
-                        "w": bp["attn"]["c_proj"]["kernel"],
-                        "b": bp["attn"]["c_proj"]["bias"],
-                    },
-                },
-                "mlp": {
-                    "c_fc": {
-                        "w": bp["mlp"]["c_fc"]["kernel"],
-                        "b": bp["mlp"]["c_fc"]["bias"],
-                    },
-                    "c_proj": {
-                        "w": bp["mlp"]["c_proj"]["kernel"],
-                        "b": bp["mlp"]["c_proj"]["bias"],
-                    },
-                },
-                "ln_1": {
-                    "g": bp["ln_1"]["scale"],
-                    "b": bp["ln_1"]["bias"],
-                },
-                "ln_2": {
-                    "g": bp["ln_2"]["scale"],
-                    "b": bp["ln_2"]["bias"],
-                },
-            }
-        )
-
-    functional_params["blocks"] = blocks
-    functional_params["ln_f"] = {
-        "g": flax_params["ln_f"]["scale"],
-        "b": flax_params["ln_f"]["bias"],
+    return {
+        "wte": flax_params["wte"]["embedding"],
+        "wpe": flax_params["wpe"]["embedding"],
+        "blocks": [
+            _convert_block(flax_params[f"h_{i}"], to_flax=False) for i in range(config.n_layer)
+        ],
+        "ln_f": _convert_ln(flax_params["ln_f"], to_flax=False),
     }
-
-    return functional_params
 
 
 def verify_parameter_conversion(

@@ -73,13 +73,15 @@ def init_kv_cache(
     dtype: jnp.dtype = jnp.bfloat16,
 ) -> list["KVCache"]:
     """Create a list of empty KV caches, one per layer."""
-    caches = []
-    for _ in range(n_layer):
-        k = jnp.zeros((batch_size, n_head, max_seq_len, head_dim), dtype=dtype)
-        v = jnp.zeros((batch_size, n_head, max_seq_len, head_dim), dtype=dtype)
-        length = jnp.array(0, dtype=jnp.int32)
-        caches.append(KVCache(k=k, v=v, length=length))
-    return caches
+    shape = (batch_size, n_head, max_seq_len, head_dim)
+    return [
+        KVCache(
+            k=jnp.zeros(shape, dtype=dtype),
+            v=jnp.zeros(shape, dtype=dtype),
+            length=jnp.array(0, dtype=jnp.int32),
+        )
+        for _ in range(n_layer)
+    ]
 
 
 class NewGELU(nn.Module):
@@ -324,7 +326,7 @@ class GPT(nn.Module):
             loss: Computed loss if targets provided, None otherwise
             caches: Updated KV caches if cache input was provided, None otherwise
         """
-        B, T = idx.shape
+        _, T = idx.shape
         assert T <= self.config.block_size, (
             f"Cannot forward sequence of length {T}, block size is only {self.config.block_size}"
         )
@@ -438,14 +440,7 @@ def configure_optimizers(
 
     def decay_mask_fn(params: Dict[str, Any]) -> Dict[str, Any]:
         flat_params = flax.traverse_util.flatten_dict(params, sep="/")
-        mask: dict[str, bool] = {}
-        for key in flat_params:
-            parts = key.split("/")
-            param_name = parts[-1]
-            if param_name == "kernel":
-                mask[key] = True
-            else:
-                mask[key] = False
+        mask = {key: key.rsplit("/", 1)[-1] == "kernel" for key in flat_params}
         return cast(Dict[str, Any], flax.traverse_util.unflatten_dict(mask, sep="/"))
 
     tx = optax.chain(
