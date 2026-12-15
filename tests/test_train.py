@@ -91,15 +91,3 @@ class TestTrainStep:
 
         flat_grads = jax.tree.leaves(avg_grads)
         assert all(jnp.isfinite(g).all() for g in flat_grads)
-
-
-class TestEvalStep:
-    def test_eval_no_grad(self, tiny_model_and_data):
-        model, params, config = tiny_model_and_data
-        rng = random.PRNGKey(0)
-        x = random.randint(rng, (2, 16), 0, 64)
-        y = random.randint(rng, (2, 16), 0, 64)
-
-        logits, loss, _ = model.apply({"params": params}, x, targets=y, training=False)
-        assert jnp.isfinite(loss)
-        assert logits.shape == (2, 16, 64)

@@ -43,11 +43,3 @@ def small_config():
         dtype="float32",
         tie_word_embeddings=True,
     )
-
-
-@pytest.fixture
-def dummy_batch(rng, small_config):
-    batch_size = 2
-    seq_len = small_config.block_size
-    x = random.randint(rng, (batch_size, seq_len), 0, small_config.vocab_size)
-    return x

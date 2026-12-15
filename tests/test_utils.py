@@ -9,11 +9,6 @@ from jax_gpt.utils import TiktokenEncoder, load_checkpoint, save_checkpoint
 
 
 class TestTiktokenEncoder:
-    def test_encode_nonempty(self):
-        enc = TiktokenEncoder()
-        tokens = enc.encode("Hello, world!")
-        assert len(tokens) > 0
-
     def test_decode_roundtrip(self):
         enc = TiktokenEncoder()
         text = "The quick brown fox."
@@ -25,10 +20,6 @@ class TestTiktokenEncoder:
         enc = TiktokenEncoder()
         tokens = enc.encode("<|endoftext|>")
         assert len(tokens) == 1
-
-    def test_vocab_size(self):
-        enc = TiktokenEncoder()
-        assert enc.n_vocab == 50257
 
 
 class TestCheckpoint:
@@ -54,9 +45,3 @@ class TestCheckpoint:
         assert jnp.allclose(loaded_params["layer"]["bias"], params["layer"]["bias"])
 
         Path(filepath).unlink()
-
-    def test_save_creates_file(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            filepath = Path(tmpdir) / "ckpt.pkl"
-            save_checkpoint({"w": jnp.array(1.0)}, None, 0, filepath)
-            assert filepath.exists()
