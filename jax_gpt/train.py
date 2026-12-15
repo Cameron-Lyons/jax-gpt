@@ -62,24 +62,20 @@ def create_lr_schedule(config: TrainConfig) -> optax.Schedule:
     if not config.decay_lr:
         return optax.constant_schedule(config.learning_rate)
 
-    if config.warmup_iters > 0:
-        warmup = optax.linear_schedule(
-            init_value=0.0,
-            end_value=config.learning_rate,
-            transition_steps=max(config.warmup_iters, 1),
-        )
-        decay = optax.cosine_decay_schedule(
-            init_value=config.learning_rate,
-            decay_steps=max(config.lr_decay_iters - config.warmup_iters, 1),
-            alpha=config.min_lr / config.learning_rate,
-        )
-        return optax.join_schedules([warmup, decay], boundaries=[config.warmup_iters])
-
-    return optax.cosine_decay_schedule(
+    decay = optax.cosine_decay_schedule(
         init_value=config.learning_rate,
-        decay_steps=max(config.lr_decay_iters, 1),
+        decay_steps=max(config.lr_decay_iters - max(config.warmup_iters, 0), 1),
         alpha=config.min_lr / config.learning_rate,
     )
+    if config.warmup_iters <= 0:
+        return decay
+
+    warmup = optax.linear_schedule(
+        init_value=0.0,
+        end_value=config.learning_rate,
+        transition_steps=config.warmup_iters,
+    )
+    return optax.join_schedules([warmup, decay], boundaries=[config.warmup_iters])
 
 
 def build_model_config(
@@ -121,8 +117,8 @@ def create_step_functions(
         y: jax.Array,
         rng: jax.Array,
     ) -> tuple[jax.Array, Any]:
-        def loss_fn(model_params: Any) -> tuple[jax.Array, jax.Array]:
-            logits, loss, _ = cast(
+        def loss_fn(model_params: Any) -> jax.Array:
+            _logits, loss, _ = cast(
                 tuple[jax.Array, jax.Array, Any],
                 model.apply(
                     {"params": model_params},
@@ -132,10 +128,9 @@ def create_step_functions(
                     rngs={"dropout": rng},
                 ),
             )
-            return loss, logits
+            return loss
 
-        (loss, _logits), grads = jax.value_and_grad(loss_fn, has_aux=True)(params)
-        return loss, grads
+        return jax.value_and_grad(loss_fn)(params)
 
     def train_step(
         params: Any,
@@ -149,14 +144,6 @@ def create_step_functions(
         next_params = optax.apply_updates(params, updates)
         return next_params, next_opt_state, loss
 
-    def accumulate_gradients(
-        params: Any,
-        x: jax.Array,
-        y: jax.Array,
-        rng: jax.Array,
-    ) -> tuple[jax.Array, Any]:
-        return loss_and_grads(params, x, y, rng)
-
     def eval_step(params: Any, x: jax.Array, y: jax.Array) -> jax.Array:
         _logits, loss, _ = cast(
             tuple[jax.Array, jax.Array, Any],
@@ -165,8 +152,8 @@ def create_step_functions(
         return loss
 
     if not compile_enabled:
-        return train_step, accumulate_gradients, eval_step
-    return jax.jit(train_step), jax.jit(accumulate_gradients), jax.jit(eval_step)
+        return train_step, loss_and_grads, eval_step
+    return jax.jit(train_step), jax.jit(loss_and_grads), jax.jit(eval_step)
 
 
 def estimate_loss(
@@ -338,17 +325,7 @@ def initialize_training(
         run_rng, init_rng = random.split(run_rng)
         dummy_input = jnp.ones((config.batch_size, model_config.block_size), dtype=jnp.int32)
         params = model.init(init_rng, dummy_input, training=False)["params"]
-        return TrainingArtifacts(
-            model=model,
-            model_config=model_config,
-            params=params,
-            opt_state=optimizer.init(params),
-            iter_num=0,
-            best_val_loss=float("inf"),
-            rng=run_rng,
-        )
-
-    if config.init_from.startswith("gpt2"):
+    elif config.init_from.startswith("gpt2"):
         model_size = get_gpt2_model_size(config.init_from)
         _encoder, hparams, pretrained_params = load_encoder_hparams_and_params(
             model_size,
@@ -365,17 +342,18 @@ def initialize_training(
         )
         model = GPT(model_config)
         params = convert_functional_to_flax_params(pretrained_params, model_config)
-        return TrainingArtifacts(
-            model=model,
-            model_config=model_config,
-            params=params,
-            opt_state=optimizer.init(params),
-            iter_num=0,
-            best_val_loss=float("inf"),
-            rng=run_rng,
-        )
+    else:
+        raise ValueError(f"Unknown init_from value: {config.init_from}")
 
-    raise ValueError(f"Unknown init_from value: {config.init_from}")
+    return TrainingArtifacts(
+        model=model,
+        model_config=model_config,
+        params=params,
+        opt_state=optimizer.init(params),
+        iter_num=0,
+        best_val_loss=float("inf"),
+        rng=run_rng,
+    )
 
 
 def save_checkpoint_state(config: TrainConfig, artifacts: TrainingArtifacts) -> Path:

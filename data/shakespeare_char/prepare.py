@@ -38,10 +38,6 @@ def encode(s):
     return [stoi[c] for c in s]
 
 
-def decode(tokens):
-    return "".join([itos[i] for i in tokens])
-
-
 n = len(data)
 train_data = data[: int(n * 0.9)]
 val_data = data[int(n * 0.9) :]

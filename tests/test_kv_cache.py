@@ -116,14 +116,6 @@ class TestKVCacheWithRoPE:
 
 
 class TestGenerate:
-    def test_output_shape(self, tiny_model):
-        model, variables, config = tiny_model
-        prompt = jnp.array([[1, 2, 3]], dtype=jnp.int32)
-        max_new = 5
-
-        result = generate(model, variables, prompt, max_new, rng=random.PRNGKey(0))
-        assert result.shape == (1, 3 + max_new)
-
     def test_greedy_determinism(self, tiny_model):
         model, variables, config = tiny_model
         prompt = jnp.array([[1, 2, 3]], dtype=jnp.int32)

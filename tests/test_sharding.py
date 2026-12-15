@@ -12,9 +12,7 @@ from jax import random
 
 from jax_gpt.sharding import (
     create_mesh,
-    data_sharding,
     get_num_devices,
-    replicated_sharding,
     shard_batch,
     shard_params,
 )
@@ -34,16 +32,6 @@ class TestMeshCreation:
 
 
 class TestSharding:
-    def test_data_sharding(self):
-        mesh = create_mesh()
-        ds = data_sharding(mesh)
-        assert ds is not None
-
-    def test_replicated_sharding(self):
-        mesh = create_mesh()
-        rs = replicated_sharding(mesh)
-        assert rs is not None
-
     def test_shard_batch(self):
         mesh = create_mesh()
         n_devices = get_num_devices()

@@ -144,14 +144,13 @@ def load_config_file(config_path: str | Path) -> dict[str, Any]:
     raise ValueError(f"Unsupported config file type: {path.suffix}")
 
 
+_SPECIAL_OVERRIDES: dict[str, Any] = {"true": True, "false": False, "none": None}
+
+
 def _parse_override_value(raw_value: str) -> Any:
     lowered = raw_value.lower()
-    if lowered == "true":
-        return True
-    if lowered == "false":
-        return False
-    if lowered == "none":
-        return None
+    if lowered in _SPECIAL_OVERRIDES:
+        return _SPECIAL_OVERRIDES[lowered]
     try:
         return ast.literal_eval(raw_value)
     except (ValueError, SyntaxError):
@@ -178,14 +177,6 @@ def _coerce_value(raw_value: Any, current_value: Any) -> Any:
     if isinstance(current_value, str):
         if not isinstance(raw_value, str):
             raise TypeError(f"Expected string override, got {type(raw_value).__name__}")
-        return raw_value
-    if isinstance(current_value, list):
-        if not isinstance(raw_value, list):
-            raise TypeError(f"Expected list override, got {type(raw_value).__name__}")
-        return raw_value
-    if isinstance(current_value, tuple):
-        if not isinstance(raw_value, tuple):
-            raise TypeError(f"Expected tuple override, got {type(raw_value).__name__}")
         return raw_value
     if not isinstance(raw_value, type(current_value)):
         raise TypeError(

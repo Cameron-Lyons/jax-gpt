@@ -12,7 +12,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Literal, Optional, Tuple, cast
+from typing import Any, Callable, Dict, Literal, Optional, Tuple, cast
 
 import jax
 import jax.numpy as jnp
@@ -164,22 +164,19 @@ class BenchmarkRunner:
 
         def loss_fn(params, batch):
             x, y = batch
-            logits, loss, _ = cast(
+            _, loss, _ = cast(
                 tuple[jax.Array, jax.Array, Any],
                 self.model.apply({"params": params}, x, targets=y, training=True),
             )
-            return loss, logits
+            return loss
 
         def train_step(params, opt_state, batch):
-            (loss, logits), grads = value_and_grad(loss_fn, has_aux=True)(params, batch)
+            loss, grads = value_and_grad(loss_fn)(params, batch)
             updates, new_opt_state = self.optimizer.update(grads, opt_state, params)
             new_params = optax.apply_updates(params, updates)
             return new_params, new_opt_state, loss
 
-        if self.config.compile:
-            self.train_step = jit(train_step)
-        else:
-            self.train_step = train_step
+        self.train_step = jit(train_step) if self.config.compile else train_step
 
     def get_batch(self) -> Tuple[jnp.ndarray, jnp.ndarray]:
         """Get a random batch of data."""
@@ -232,48 +229,43 @@ class BenchmarkRunner:
             pass
         return None
 
-    def benchmark_forward_pass(self) -> Dict[str, Any]:
-        """Time forward passes and report latency and throughput."""
-        print("\n=== Forward Pass Benchmark ===")
+    @staticmethod
+    def _summarize_metric(values: list[float]) -> dict[str, float]:
+        return {
+            "mean": statistics.mean(values),
+            "median": statistics.median(values),
+            "std": statistics.stdev(values) if len(values) > 1 else 0,
+            "min": min(values),
+            "max": max(values),
+        }
 
-        latencies = []
-        throughputs = []
+    def _run_timed_benchmark(
+        self,
+        title: str,
+        run_prefix: str,
+        step_fn: Callable[[Tuple[jnp.ndarray, jnp.ndarray]], Any],
+    ) -> Dict[str, Any]:
+        print(f"\n=== {title} ===")
+
+        latencies: list[float] = []
+        throughputs: list[float] = []
 
         for run in range(self.config.num_runs):
             for _ in range(self.config.warmup_steps):
-                batch = self.get_batch()
-                out = self.model.apply({"params": self.variables["params"]}, batch[0])
-                jax.block_until_ready(out)
+                jax.block_until_ready(step_fn(self.get_batch()))
 
-            with self.measure_time(f"forward_pass_run_{run}"):
+            with self.measure_time(f"{run_prefix}_run_{run}"):
                 for _ in range(self.config.benchmark_steps):
                     batch = self.get_batch()
                     start_time = time.time()
-                    out = self.model.apply({"params": self.variables["params"]}, batch[0])
-                    jax.block_until_ready(out)
-                    end_time = time.time()
-
-                    latency = (end_time - start_time) * 1000
-                    throughput = self.config.batch_size / (end_time - start_time)
-
-                    latencies.append(latency)
-                    throughputs.append(throughput)
+                    jax.block_until_ready(step_fn(batch))
+                    elapsed = time.time() - start_time
+                    latencies.append(elapsed * 1000)
+                    throughputs.append(self.config.batch_size / elapsed)
 
         results = {
-            "latency_ms": {
-                "mean": statistics.mean(latencies),
-                "median": statistics.median(latencies),
-                "std": statistics.stdev(latencies) if len(latencies) > 1 else 0,
-                "min": min(latencies),
-                "max": max(latencies),
-            },
-            "throughput_samples_per_sec": {
-                "mean": statistics.mean(throughputs),
-                "median": statistics.median(throughputs),
-                "std": statistics.stdev(throughputs) if len(throughputs) > 1 else 0,
-                "min": min(throughputs),
-                "max": max(throughputs),
-            },
+            "latency_ms": self._summarize_metric(latencies),
+            "throughput_samples_per_sec": self._summarize_metric(throughputs),
         }
 
         if self.config.verbose:
@@ -284,62 +276,26 @@ class BenchmarkRunner:
             print(f"Throughput: {results['throughput_samples_per_sec']['mean']:.2f} samples/sec")
 
         return results
+
+    def benchmark_forward_pass(self) -> Dict[str, Any]:
+        """Time forward passes and report latency and throughput."""
+        return self._run_timed_benchmark(
+            "Forward Pass Benchmark",
+            "forward_pass",
+            lambda batch: self.model.apply({"params": self.variables["params"]}, batch[0]),
+        )
 
     def benchmark_training_step(self) -> Dict[str, Any]:
         """Time training steps and report latency and throughput."""
-        print("\n=== Training Step Benchmark ===")
-
-        latencies = []
-        throughputs = []
-
         params = self.variables["params"]
         opt_state = self.opt_state
 
-        for run in range(self.config.num_runs):
-            for _ in range(self.config.warmup_steps):
-                batch = self.get_batch()
-                params, opt_state, loss = self.train_step(params, opt_state, batch)
-                jax.block_until_ready(loss)
+        def step(batch: Tuple[jnp.ndarray, jnp.ndarray]) -> Any:
+            nonlocal params, opt_state
+            params, opt_state, loss = self.train_step(params, opt_state, batch)
+            return loss
 
-            with self.measure_time(f"training_step_run_{run}"):
-                for _ in range(self.config.benchmark_steps):
-                    batch = self.get_batch()
-                    start_time = time.time()
-                    params, opt_state, loss = self.train_step(params, opt_state, batch)
-                    jax.block_until_ready(loss)
-                    end_time = time.time()
-
-                    latency = (end_time - start_time) * 1000
-                    throughput = self.config.batch_size / (end_time - start_time)
-
-                    latencies.append(latency)
-                    throughputs.append(throughput)
-
-        results = {
-            "latency_ms": {
-                "mean": statistics.mean(latencies),
-                "median": statistics.median(latencies),
-                "std": statistics.stdev(latencies) if len(latencies) > 1 else 0,
-                "min": min(latencies),
-                "max": max(latencies),
-            },
-            "throughput_samples_per_sec": {
-                "mean": statistics.mean(throughputs),
-                "median": statistics.median(throughputs),
-                "std": statistics.stdev(throughputs) if len(throughputs) > 1 else 0,
-                "min": min(throughputs),
-                "max": max(throughputs),
-            },
-        }
-
-        if self.config.verbose:
-            print(
-                f"Latency: {results['latency_ms']['mean']:.2f}"
-                f" ± {results['latency_ms']['std']:.2f} ms"
-            )
-            print(f"Throughput: {results['throughput_samples_per_sec']['mean']:.2f} samples/sec")
-
-        return results
+        return self._run_timed_benchmark("Training Step Benchmark", "training_step", step)
 
     def benchmark_memory_usage(self) -> Dict[str, Any]:
         """Measure device memory before and after each forward pass."""
@@ -406,10 +362,11 @@ class BenchmarkRunner:
         tokens_per_sec = throughput * seq_length
         actual_flops = flops_per_token * tokens_per_sec
 
-        if self.config.peak_flops is not None:
-            peak_flops = self.config.peak_flops
-        else:
-            peak_flops = DEFAULT_BENCHMARK_PEAK_FLOPS
+        peak_flops = (
+            self.config.peak_flops
+            if self.config.peak_flops is not None
+            else DEFAULT_BENCHMARK_PEAK_FLOPS
+        )
 
         return actual_flops / peak_flops
 
@@ -445,12 +402,13 @@ class BenchmarkRunner:
         else:
             mfu_results = {}
 
+        n_params = self.count_parameters()
         self.results = {
             "config": self.config.__dict__,
             "model_info": {
                 "model_size": self.config.model_size,
-                "parameters": self.count_parameters(),
-                "parameters_mb": self.count_parameters() * 4 / (1024 * 1024),
+                "parameters": n_params,
+                "parameters_mb": n_params * 4 / (1024 * 1024),
             },
             "forward_pass": forward_results,
             "training_step": training_results,

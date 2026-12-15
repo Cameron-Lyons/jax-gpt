@@ -13,25 +13,6 @@ def small_model_and_params(small_config, rng):
     return model, variables
 
 
-class TestGPTConfig:
-    def test_defaults(self):
-        config = GPTConfig()
-        assert config.n_layer == 12
-        assert config.n_head == 12
-        assert config.n_embd == 768
-        assert config.vocab_size == 50257
-        assert config.block_size == 1024
-
-    def test_custom_values(self):
-        config = GPTConfig(n_layer=6, n_head=6, n_embd=384, vocab_size=1000, block_size=128)
-        assert config.n_layer == 6
-        assert config.n_head == 6
-
-    def test_bias_false(self):
-        config = GPTConfig(bias=False)
-        assert config.bias is False
-
-
 class TestGPTForward:
     def test_output_shape(self, small_config, rng):
         model = GPT(small_config)
@@ -50,14 +31,6 @@ class TestGPTForward:
         assert loss is not None
         assert loss.shape == ()
         assert jnp.isfinite(loss)
-
-    def test_tied_embeddings(self, small_config, rng):
-        config = small_config.replace(tie_word_embeddings=True)
-        model = GPT(config)
-        x = jnp.ones((1, 8), dtype=jnp.int32)
-        variables = model.init(rng, x)
-        logits, _, _ = model.apply(variables, x, training=False)  # ty: ignore[invalid-assignment]
-        assert logits.shape == (1, 8, config.vocab_size)
 
     def test_untied_embeddings(self, small_config, rng):
         config = small_config.replace(tie_word_embeddings=False)

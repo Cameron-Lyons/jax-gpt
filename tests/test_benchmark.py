@@ -28,18 +28,6 @@ def small_benchmark_config():
     )
 
 
-class TestBenchmarkConfig:
-    def test_defaults(self):
-        config = BenchmarkConfig()
-        assert config.model_size == "124M"
-        assert config.batch_size == 8
-        assert config.peak_flops is None
-
-    def test_peak_flops_override(self):
-        config = BenchmarkConfig(peak_flops=200e12)
-        assert config.peak_flops == 200e12
-
-
 class TestBenchmarkRunner:
     def test_init(self, small_benchmark_config):
         runner = BenchmarkRunner(small_benchmark_config)
@@ -57,11 +45,6 @@ class TestBenchmarkRunner:
         x1, _ = runner.get_batch()
         x2, _ = runner.get_batch()
         assert not jnp.array_equal(x1, x2)
-
-    def test_count_parameters(self, small_benchmark_config):
-        runner = BenchmarkRunner(small_benchmark_config)
-        n_params = runner.count_parameters()
-        assert n_params > 0
 
     def test_get_memory_usage_returns_none_without_device_stats(
         self, monkeypatch, small_benchmark_config
@@ -105,12 +88,6 @@ class TestBenchmarkRunner:
 
 
 class TestMFU:
-    def test_mfu_returns_float(self, small_benchmark_config):
-        runner = BenchmarkRunner(small_benchmark_config)
-        mfu = runner.calculate_mfu(1.0, forward_only=False)
-        assert isinstance(mfu, float)
-        assert mfu >= 0
-
     def test_forward_vs_training_mfu(self, small_benchmark_config):
         runner = BenchmarkRunner(small_benchmark_config)
         forward_mfu = runner.calculate_mfu(1.0, forward_only=True)

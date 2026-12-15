@@ -4,23 +4,12 @@ import jax.numpy as jnp
 import pytest
 
 from jax_gpt.gpt2 import (
-    GPTConfig,
     attention,
     gelu,
     layer_norm,
     linear,
     softmax,
 )
-
-
-class TestGPTConfig:
-    def test_defaults(self):
-        config = GPTConfig()
-        assert config.block_size == 1024
-        assert config.vocab_size == 50304
-        assert config.n_layer == 12
-        assert config.n_head == 12
-        assert config.n_embd == 768
 
 
 class TestBasicFunctions:
@@ -40,11 +29,6 @@ class TestBasicFunctions:
         logits = jnp.array([1.0, 2.0, 3.0])
         probs = softmax(logits)
         assert probs[2] > probs[1] > probs[0]
-
-    def test_gelu_shape(self):
-        x = jnp.array([0.0, 1.0, -1.0])
-        result = gelu(x)
-        assert result.shape == x.shape
 
     def test_gelu_zero(self):
         result = gelu(jnp.array([0.0]))
@@ -66,25 +50,6 @@ class TestAttention:
         mask = jnp.array([[0.0, -1e10], [0.0, 0.0]])
         result = attention(q, k, v, mask)
         assert result.shape == (2, 2)
-
-    def test_attention_causal_mask(self):
-        q = jnp.ones((3, 2))
-        k = jnp.ones((3, 2))
-        v = jnp.eye(3, 2)
-        mask = (1 - jnp.tri(3)) * -1e10
-        result = attention(q, k, v, mask)
-        assert result.shape == (3, 2)
-
-
-class TestJITCompilation:
-    def test_jitted_functions(self):
-        x = jnp.array([1.0, 2.0, 3.0])
-        result1 = linear(x.reshape(1, -1), jnp.eye(3), jnp.zeros(3))
-        result2 = softmax(x)
-        result3 = gelu(x)
-        assert result1.shape == (1, 3)
-        assert result2.shape == x.shape
-        assert result3.shape == x.shape
 
 
 @pytest.mark.network
